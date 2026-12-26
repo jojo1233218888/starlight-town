@@ -84,7 +84,7 @@
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<canvas id="game" role="img" aria-label="星光小镇开放世界游戏画面 / Starlight Town open-world game view"></canvas>
 
 <div id="hud" class="panel">
   <div class="title">🎄 <span id="hudTitle">星光小镇</span></div>
@@ -782,6 +782,11 @@ function drawMinimap(now){
 
 /* ---------------- main loop ---------------- */
 let last=performance.now();
+/* Returning from a background tab: reset the clock so the first frame back
+   does not jump the player or the day/night cycle forward. */
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden) last=performance.now();
+});
 function frame(now){
   const dt=Math.min(0.05,(now-last)/1000); last=now;
   update(dt,now); draw(now);
