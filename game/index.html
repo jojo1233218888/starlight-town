@@ -163,7 +163,7 @@ const T = {
     sprint:"加速", talk:"交谈", talkHint:"按 E 交谈",
     got:"⭐ 找到一颗星星！", zoneDone:"🎉 这一区的星星找齐了！",
     ovSub:"平安夜，圣诞树上的 12 颗星星被风吹散到了小镇的四个角落。<br>穿过村庄、森林、湖畔与雪丘，把它们全部找回来吧！",
-    howto:"🚶 移动：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 / 虚拟摇杆<br>⚡ 疾跑：按住 <kbd>Shift</kbd> &nbsp; 💬 交谈：<kbd>E</kbd><br>🌙 昼夜：<kbd>N</kbd> &nbsp; 🗺️ 右上角是小地图，黄点是星星",
+    howto:"🚶 移动：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 / 虚拟摇杆<br>⚡ 疾跑：按住 <kbd>Shift</kbd> &nbsp; 💬 交谈：<kbd>E</kbd><br>🌙 昼夜：<kbd>N</kbd> &nbsp; 🗺️ 右上角是小地图，黄点是星星<br>🧭 身边的金色箭头指向最近的星星",
     play:"▶ 开始探索", again:"↻ 再玩一次", resume:"▶ 继续探索",
     winTitle:"圣诞树<span>亮起来啦</span>！",
     winSub:"12 颗星星全部回到树上，整个小镇都在发光。圣诞快乐！🎅",
@@ -175,7 +175,7 @@ const T = {
     sprint:"Sprint", talk:"Talk", talkHint:"Press E to talk",
     got:"⭐ You found a star!", zoneDone:"🎉 Zone complete!",
     ovSub:"On Christmas Eve, the wind scattered the tree's 12 stars across town.<br>Explore the village, forest, lake and snow hill to bring them all back!",
-    howto:"🚶 Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows / joystick<br>⚡ Sprint: hold <kbd>Shift</kbd> &nbsp; 💬 Talk: <kbd>E</kbd><br>🌙 Day/night: <kbd>N</kbd> &nbsp; 🗺️ Minimap top-right, yellow dots = stars",
+    howto:"🚶 Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows / joystick<br>⚡ Sprint: hold <kbd>Shift</kbd> &nbsp; 💬 Talk: <kbd>E</kbd><br>🌙 Day/night: <kbd>N</kbd> &nbsp; 🗺️ Minimap top-right, yellow dots = stars<br>🧭 The golden arrow beside you points to the nearest star",
     play:"▶ Start Exploring", again:"↻ Play Again", resume:"▶ Keep Exploring",
     winTitle:"The Tree Is <span>Lit Again</span>!",
     winSub:"All 12 stars are back on the tree and the whole town glows. Merry Christmas! 🎅",
@@ -383,9 +383,14 @@ function tryTalk(){
   say("<b>"+n.name[lang]+"：</b>"+n.line[lang]);
   burst(n.x,n.y-46,"#ffd94d",8);
 }
+/* Cap live particles so long sessions and the win celebration cannot
+   pile up unbounded work per frame on low-end phones. */
+const MAX_PARTICLES=420;
 function burst(x,y,color,n){
   for(let i=0;i<n;i++){ const a=Math.random()*6.28, v=40+Math.random()*110;
     particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-50,life:.9,c:color,r:2+Math.random()*3}); }
+  if(particles.length>MAX_PARTICLES)
+    particles.splice(0,particles.length-MAX_PARTICLES);
 }
 
 /* ---------------- update ---------------- */
@@ -411,8 +416,9 @@ function update(dt,now){
       player.y=Math.max(46,Math.min(WORLD_H-30,player.y+dy*speed*dt));
       if(Math.abs(dx)>0.1) player.dir = dx>0?1:-1;
       player.walk += dt*(sprint?15:10.5);
-      if(Math.random()<dt*7) particles.push({x:player.x+rr(-8,8),y:player.y+2,
-        vx:rr(-14,14),vy:rr(-26,-8),life:.5,c:"rgba(255,255,255,.85)",r:rr(2,4)});
+      if(particles.length<MAX_PARTICLES && Math.random()<dt*7)
+        particles.push({x:player.x+rr(-8,8),y:player.y+2,
+          vx:rr(-14,14),vy:rr(-26,-8),life:.5,c:"rgba(255,255,255,.85)",r:rr(2,4)});
     }
     /* collect stars */
     for(const s of stars){
@@ -718,8 +724,30 @@ function draw(now){
     ctx.fillStyle="#ffd94d"; ctx.fill();
     ctx.strokeStyle="#c98a12"; ctx.lineWidth=2.6; ctx.stroke();
     circle(s.x-4,y-5,3.4,"rgba(255,255,255,.9)");
-    if(Math.random()<0.06) particles.push({x:s.x+rr(-22,22),y:y+rr(-18,14),
-      vx:rr(-8,8),vy:rr(-30,-14),life:.7,c:"#ffe98a",r:2});
+    if(particles.length<MAX_PARTICLES && Math.random()<0.06)
+      particles.push({x:s.x+rr(-22,22),y:y+rr(-18,14),
+        vx:rr(-8,8),vy:rr(-30,-14),life:.7,c:"#ffe98a",r:2});
+  }
+
+  /* compass arrow toward the nearest remaining star, so a new player
+     always knows which way to explore; hidden once the star is close
+     enough to see and grab directly. */
+  if(playing && !won){
+    let nearest=null, nd=Infinity;
+    for(const s of stars){ if(s.got) continue;
+      const d=Math.hypot(s.x-player.x, s.y-player.y);
+      if(d<nd){ nd=d; nearest=s; } }
+    if(nearest && nd>130){
+      const a=Math.atan2(nearest.y-player.y, nearest.x-player.x);
+      const ax=player.x+Math.cos(a)*60, ay=player.y-34+Math.sin(a)*60;
+      ctx.save(); ctx.translate(ax,ay); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(15,0); ctx.lineTo(-9,-8.5);
+      ctx.lineTo(-4.5,0); ctx.lineTo(-9,8.5); ctx.closePath();
+      ctx.fillStyle="rgba(255,217,77,.94)"; ctx.fill();
+      ctx.strokeStyle="#c98a12"; ctx.lineWidth=1.6; ctx.stroke();
+      ctx.restore();
+      label(ax,ay-17,Math.round(nd/10)+"m",12,"#ffe9a8");
+    }
   }
 
   /* particles */
