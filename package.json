@@ -1,0 +1,8 @@
+{
+  "name": "starlight-town",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Starlight Town — a cozy offline open-world game for the make.fun best open world game bounty.",
+  "dependencies": {}
+}
