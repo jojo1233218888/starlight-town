@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>星光小镇 · Starlight Town — Open World</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1d33;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+  #game{position:absolute;inset:0;display:block}
+  .panel{background:rgba(10,25,47,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.22);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:12px;left:12px;padding:12px 16px;min-width:210px;z-index:5;pointer-events:none}
+  #hud .title{font-size:17px;font-weight:800;letter-spacing:.5px}
+  #hud .title span{color:#ffd94d}
+  #stats{display:flex;gap:14px;margin-top:6px;font-size:15px;font-weight:700}
+  #stats .lab{opacity:.75;font-weight:400;font-size:12px;display:block}
+  #quest{margin-top:9px;font-size:13px;line-height:1.75}
+  #quest .qhead{font-weight:800;color:#ffd94d;font-size:13px}
+  #quest .done{color:#8ef0a8}
+  #quest .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+  #zoneBanner{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;
+    padding:8px 22px;border-radius:999px;font-size:16px;font-weight:800;letter-spacing:2px;
+    pointer-events:none;transition:opacity .4s;white-space:nowrap}
+  #rightCol{position:absolute;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  #minimap{border-radius:14px;border:2px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.4);background:#123}
+  #btnRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .hbtn{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.3);
+    background:rgba(10,25,47,.68);color:#fff;border-radius:999px;padding:7px 13px;
+    font-size:13px;font-weight:700;font-family:inherit;backdrop-filter:blur(6px)}
+  .hbtn:hover{background:rgba(38,74,120,.85)}
+  .hbtn:active{transform:scale(.95)}
+  /* ---------- Dialogue ---------- */
+  #dialogue{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:6;
+    max-width:min(560px,88vw);padding:13px 20px;font-size:15px;line-height:1.6;display:none;text-align:center}
+  #dialogue b{color:#ffd94d}
+  #toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:6;
+    font-size:26px;font-weight:900;color:#ffd94d;text-shadow:0 2px 14px rgba(0,0,0,.6);
+    opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+  /* ---------- Touch controls ---------- */
+  #joyBase{position:absolute;left:26px;bottom:26px;width:124px;height:124px;border-radius:50%;z-index:7;
+    background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.35);display:none}
+  #joyKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;
+    transform:translate(-50%,-50%);background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.8)}
+  #touchBtns{position:absolute;right:22px;bottom:30px;z-index:7;display:none;gap:12px}
+  .tbtn{width:66px;height:66px;border-radius:50%;border:2px solid rgba(255,255,255,.55);
+    background:rgba(10,25,47,.55);color:#fff;font-size:13px;font-weight:800;font-family:inherit}
+  .tbtn:active{background:rgba(255,217,77,.6);color:#123}
+  body.touch #joyBase{display:block}
+  body.touch #touchBtns{display:flex}
+  /* ---------- Overlay ---------- */
+  #overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 35%,rgba(23,52,92,.55),rgba(4,12,26,.88));padding:16px}
+  #card{max-width:600px;width:100%;padding:34px 38px;text-align:center;border-radius:26px;
+    background:linear-gradient(160deg,rgba(18,42,74,.92),rgba(9,22,42,.95));
+    border:1px solid rgba(255,217,77,.45);box-shadow:0 24px 70px rgba(0,0,0,.6)}
+  #card .big{font-size:52px;line-height:1}
+  #card h1{font-size:34px;margin:10px 0 4px;letter-spacing:1px}
+  #card h1 span{color:#ffd94d}
+  #card .sub{opacity:.85;font-size:15px;line-height:1.7;margin:8px 0 4px}
+  #howto{text-align:left;margin:16px auto 6px;max-width:440px;font-size:14.5px;line-height:2}
+  #howto kbd{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);
+    border-bottom-width:3px;border-radius:6px;padding:1px 8px;font-family:inherit;font-weight:700;font-size:13px}
+  #playBtn{margin-top:20px;cursor:pointer;border:none;border-radius:999px;padding:15px 52px;
+    font-size:19px;font-weight:900;font-family:inherit;color:#3a2400;letter-spacing:1px;
+    background:linear-gradient(180deg,#ffe27a,#ffb52e);box-shadow:0 10px 28px rgba(255,181,46,.45)}
+  #playBtn:hover{filter:brightness(1.07)}
+  #playBtn:active{transform:scale(.97)}
+  #winStats{font-size:17px;line-height:1.9;margin-top:8px}
+  #winStats b{color:#ffd94d;font-size:22px}
+  @media (max-width:640px){
+    #hud{min-width:0;padding:9px 12px}
+    #hud .title{font-size:14px}
+    #quest{font-size:11.5px;line-height:1.6}
+    #minimap{width:118px;height:88px}
+    #zoneBanner{font-size:13px;top:auto;bottom:170px}
+    #card{padding:24px 20px}
+    #card h1{font-size:26px}
+    #dialogue{bottom:168px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="panel">
+  <div class="title">🎄 <span id="hudTitle">星光小镇</span></div>
+  <div id="stats">
+    <div><span class="lab" id="labStars">星星</span><span id="statStars">⭐ 0 / 12</span></div>
+    <div><span class="lab" id="labScore">分数</span><span id="statScore">0</span></div>
+    <div><span class="lab" id="labTime">用时</span><span id="statTime">0:00</span></div>
+  </div>
+  <div id="quest"></div>
+</div>
+
+<div id="zoneBanner" class="panel">✦ 星光小镇 ✦</div>
+
+<div id="rightCol">
+  <canvas id="minimap" width="192" height="144"></canvas>
+  <div id="btnRow">
+    <button class="hbtn" id="btnLang">EN</button>
+    <button class="hbtn" id="btnDay">🌙 夜晚</button>
+    <button class="hbtn" id="btnSnow">❄️ 雪</button>
+    <button class="hbtn" id="btnRestart">↻ 重开</button>
+    <button class="hbtn" id="btnHelp">? 帮助</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="dialogue" class="panel"></div>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="touchBtns">
+  <button class="tbtn" id="btnSprint">⚡<br>加速</button>
+  <button class="tbtn" id="btnTalk">💬<br>交谈</button>
+</div>
+
+<div id="overlay">
+  <div id="card">
+    <div class="big" id="ovEmoji">🎄</div>
+    <h1 id="ovTitle">星光<span>小镇</span></h1>
+    <p class="sub" id="ovSub">平安夜，圣诞树上的 12 颗星星被风吹散到了小镇的四个角落。<br>
+      穿过村庄、森林、湖畔与雪丘，把它们全部找回来吧！</p>
+    <div id="winStats" style="display:none"></div>
+    <div id="howto"></div>
+    <button id="playBtn">▶ 开始探索</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   星光小镇 Starlight Town — a cozy open-world mini game
+   Fully self-contained: no external requests, works offline.
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const mm = document.getElementById("minimap");
+const mmx = mm.getContext("2d");
+
+const WORLD_W = 2400, WORLD_H = 1800;
+let VW = 0, VH = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = VW * DPR; canvas.height = VH * DPR;
+  canvas.style.width = VW + "px"; canvas.style.height = VH + "px";
+}
+window.addEventListener("resize", resize); resize();
+if ("ontouchstart" in window) document.body.classList.add("touch");
+
+/* ---------------- i18n ---------------- */
+let lang = "zh";
+const T = {
+  zh:{ title:"星光小镇", stars:"星星", score:"分数", time:"用时",
+    quest:"📜 任务：找回 12 颗星星",
+    zones:{forest:"松针森林", snow:"雪丘", lake:"静月湖畔", village:"圣诞村庄", center:"小镇广场"},
+    night:"🌙 夜晚", day:"☀️ 白天", snowOn:"❄️ 雪", restart:"↻ 重开", help:"? 帮助",
+    sprint:"加速", talk:"交谈", talkHint:"按 E 交谈",
+    got:"⭐ 找到一颗星星！", zoneDone:"🎉 这一区的星星找齐了！",
+    ovSub:"平安夜，圣诞树上的 12 颗星星被风吹散到了小镇的四个角落。<br>穿过村庄、森林、湖畔与雪丘，把它们全部找回来吧！",
+    howto:"🚶 移动：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 / 虚拟摇杆<br>⚡ 疾跑：按住 <kbd>Shift</kbd> &nbsp; 💬 交谈：<kbd>E</kbd><br>🌙 昼夜：<kbd>N</kbd> &nbsp; 🗺️ 右上角是小地图，黄点是星星",
+    play:"▶ 开始探索", again:"↻ 再玩一次", resume:"▶ 继续探索",
+    winTitle:"圣诞树<span>亮起来啦</span>！",
+    winSub:"12 颗星星全部回到树上，整个小镇都在发光。圣诞快乐！🎅",
+    winTime:"用时", winScore:"最终得分", timeBonus:"速度奖励" },
+  en:{ title:"Starlight Town", stars:"Stars", score:"Score", time:"Time",
+    quest:"📜 Quest: Recover the 12 stars",
+    zones:{forest:"Pine Forest", snow:"Snow Hill", lake:"Moonlake Shore", village:"Christmas Village", center:"Town Plaza"},
+    night:"🌙 Night", day:"☀️ Day", snowOn:"❄️ Snow", restart:"↻ Restart", help:"? Help",
+    sprint:"Sprint", talk:"Talk", talkHint:"Press E to talk",
+    got:"⭐ You found a star!", zoneDone:"🎉 Zone complete!",
+    ovSub:"On Christmas Eve, the wind scattered the tree's 12 stars across town.<br>Explore the village, forest, lake and snow hill to bring them all back!",
+    howto:"🚶 Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows / joystick<br>⚡ Sprint: hold <kbd>Shift</kbd> &nbsp; 💬 Talk: <kbd>E</kbd><br>🌙 Day/night: <kbd>N</kbd> &nbsp; 🗺️ Minimap top-right, yellow dots = stars",
+    play:"▶ Start Exploring", again:"↻ Play Again", resume:"▶ Keep Exploring",
+    winTitle:"The Tree Is <span>Lit Again</span>!",
+    winSub:"All 12 stars are back on the tree and the whole town glows. Merry Christmas! 🎅",
+    winTime:"Time", winScore:"Final score", timeBonus:"Speed bonus" }
+};
+const t = () => T[lang];
+
+/* ---------------- world layout ---------------- */
+const ZONES = [
+  {id:"forest",  x:0,    y:0,   w:1150, h:860,  color:"#2e6b3e", dot:"#57b06b"},
+  {id:"snow",    x:1250, y:0,   w:1150, h:860,  color:"#dcebf7", dot:"#a9cdea"},
+  {id:"lake",    x:0,    y:940, w:1150, h:860,  color:"#4d8a52", dot:"#5aa7c9"},
+  {id:"village", x:1250, y:940, w:1150, h:860,  color:"#6fae5a", dot:"#e8a04c"}
+];
+function zoneAt(x,y){
+  for (const z of ZONES) if (x>=z.x && x<z.x+z.w && y>=z.y && y<z.y+z.h) return z.id;
+  return "center";
+}
+
+/* deterministic RNG so the world looks the same every load */
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0;
+  let r=Math.imul(seed^seed>>>15,1|seed); r=r+Math.imul(r^r>>>7,61|r)^r;
+  return ((r^r>>>14)>>>0)/4294967296; }; }
+const rnd = mulberry(20261224);
+const rr = (a,b)=>a+rnd()*(b-a);
+
+/* scenery */
+const trees=[], flowers=[], rocks=[], lamps=[];
+for(let i=0;i<150;i++){ const x=rr(40,1110), y=rr(50,820);
+  if(Math.abs(x-575)<70 && y>500) continue;               // keep forest path clear
+  trees.push({x,y,s:rr(.8,1.5),pine:true,snow:false}); }
+for(let i=0;i<70;i++){ const x=rr(1290,2360), y=rr(50,820);
+  if(Math.hypot(x-1850,y-400)<300) continue;              // keep the hill clear
+  trees.push({x,y,s:rr(.8,1.4),pine:true,snow:true}); }
+for(let i=0;i<45;i++){ const x=rr(40,1110), y=rr(980,1760);
+  if(Math.hypot((x-480)/430,(y-1380)/300)<1.12) continue; // not in the lake
+  trees.push({x,y,s:rr(.75,1.25),pine:rnd()<.4,snow:false}); }
+for(let i=0;i<26;i++){ const x=rr(1290,2360), y=rr(980,1760);
+  if(x>1500&&x<2200&&y>1080&&y<1620) continue;            // village square
+  trees.push({x,y,s:rr(.7,1.1),pine:rnd()<.5,snow:false}); }
+for(let i=0;i<260;i++) flowers.push({x:rr(30,WORLD_W-30),y:rr(30,WORLD_H-30),
+  c:["#ff8fab","#ffd94d","#ffffff","#c39bff","#ff9d5c"][i%5],r:rr(2.4,4)});
+for(let i=0;i<60;i++) rocks.push({x:rr(40,WORLD_W-40),y:rr(40,WORLD_H-40),s:rr(8,22)});
+[[1200,700],[1200,1100],[1000,900],[1400,900],[1600,1300],[2100,1300],[1850,1080],[1850,1560],[575,860],[700,1180]]
+  .forEach(p=>lamps.push({x:p[0],y:p[1]}));
+
+const houses=[
+  {x:1520,y:1150,c:"#f6e3c5",roof:"#b8402f"},{x:1850,y:1120,c:"#fdeeda",roof:"#7a4a8c"},
+  {x:2180,y:1150,c:"#e8f0e2",roof:"#2f6b8c"},{x:1520,y:1560,c:"#fdeeda",roof:"#2f7a4d"},
+  {x:2180,y:1560,c:"#f6e3c5",roof:"#b8402f"},{x:1850,y:1620,c:"#f3e8f7",roof:"#8c5a2f"}
+];
+const LAKE={x:480,y:1380,rx:420,ry:290};
+const HILL={x:1850,y:400,r:330};
+
+/* collectibles: 3 stars per zone */
+const STAR_SPOTS=[
+  ["forest",180,160],["forest",950,220],["forest",520,640],
+  ["snow",1450,150],["snow",1850,300],["snow",2280,700],
+  ["lake",170,1060],["lake",480,1380],["lake",980,1680],
+  ["village",1400,1040],["village",1850,1330],["village",2300,1700]
+];
+
+/* NPCs */
+const npcs=[
+  {x:1720,y:1420,coat:"#7a4a8c",hat:"#ffd94d",face:1,
+   name:{zh:"梅婆婆",en:"Granny Mei"},
+   line:{zh:"哎呀，星星掉到我家烟囱边啦……村庄里一共有 3 颗哦。",en:"Oh my, a star landed by my chimney... there are 3 in the village."}},
+  {x:640,y:420,coat:"#2f7a4d",hat:"#b8402f",face:-1,
+   name:{zh:"护林员阿松",en:"Ranger Pine"},
+   line:{zh:"森林深处有星星在闪。沿着小路走，别怕，松鼠会给你带路。",en:"Stars glimmer deep in the forest. Follow the path — the squirrels will guide you."}},
+  {x:900,y:1240,coat:"#2f6b8c",hat:"#ffffff",face:-1,
+   name:{zh:"渔夫老周",en:"Fisher Zhou"},
+   line:{zh:"湖心那颗星星最亮，踩着浮冰过去就行，小心别滑倒！",en:"The brightest star sits on the frozen lake. Mind the ice!"}},
+  {x:2050,y:560,coat:"#d1603d",hat:"#2f6b8c",face:1,
+   name:{zh:"滑雪的朵朵",en:"Skier Duo"},
+   line:{zh:"雪丘顶上有一颗！爬上去还能看到整个小镇，超美的。",en:"There's one at the top of the hill — and the view of town is amazing!"}}
+];
+
+/* ---------------- game state ---------------- */
+let stars, player, score, elapsed, playing, won, night, snowing, cam, particles, snowflakes, curZone;
+function reset(){
+  stars = STAR_SPOTS.map(s=>({zone:s[0],x:s[1],y:s[2],got:false,ph:rnd()*6.28}));
+  player = {x:1200,y:900,dir:1,walk:0,moving:false};
+  score=0; elapsed=0; won=false; particles=[]; curZone="center";
+  cam={x:1200,y:900};
+  updateHUD();
+}
+night=false; snowing=true; playing=false;
+snowflakes=[]; for(let i=0;i<160;i++) snowflakes.push({x:Math.random()*2000,y:Math.random()*1200,r:1+Math.random()*2.6,v:22+Math.random()*38,ph:Math.random()*6.28});
+reset();
+
+/* ---------------- input ---------------- */
+const keys={}; let joyVec={x:0,y:0}, touchSprint=false;
+window.addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==="e") tryTalk();
+  if(e.key.toLowerCase()==="n") toggleNight();
+});
+window.addEventListener("keyup",e=>{ keys[e.key.toLowerCase()]=false; });
+
+const joyBase=document.getElementById("joyBase"), joyKnob=document.getElementById("joyKnob");
+let joyId=null;
+function joyMove(e){
+  const r=joyBase.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
+  let dx=e.clientX-cx, dy=e.clientY-cy; const d=Math.hypot(dx,dy), max=r.width/2-8;
+  if(d>max){dx*=max/d;dy*=max/d;}
+  joyKnob.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyVec={x:dx/max,y:dy/max};
+}
+joyBase.addEventListener("pointerdown",e=>{joyId=e.pointerId;joyBase.setPointerCapture(joyId);joyMove(e);});
+joyBase.addEventListener("pointermove",e=>{if(e.pointerId===joyId)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};
+  joyKnob.style.transform="translate(-50%,-50%)";}};
+joyBase.addEventListener("pointerup",joyEnd); joyBase.addEventListener("pointercancel",joyEnd);
+const btnSprint=document.getElementById("btnSprint");
+btnSprint.addEventListener("pointerdown",e=>{e.preventDefault();touchSprint=true;});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>btnSprint.addEventListener(ev,()=>touchSprint=false));
+document.getElementById("btnTalk").addEventListener("click",tryTalk);
+
+/* ---------------- UI ---------------- */
+let toastTimer=null, dlgTimer=null;
+function toast(msg){ const el=$("toast"); el.textContent=msg; el.style.opacity=1;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.style.opacity=0,1800); }
+function say(html){ const el=$("dialogue"); el.innerHTML=html; el.style.display="block";
+  clearTimeout(dlgTimer); dlgTimer=setTimeout(()=>el.style.display="none",4200); }
+function fmtTime(s){ return Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"); }
+
+function updateHUD(){
+  const got=stars.filter(s=>s.got).length;
+  $("statStars").textContent="⭐ "+got+" / 12";
+  $("statScore").textContent=score;
+  $("statTime").textContent=fmtTime(elapsed);
+  let html='<div class="qhead">'+t().quest+'</div>';
+  for(const z of ZONES){
+    const g=stars.filter(s=>s.zone===z.id&&s.got).length;
+    html+='<div class="'+(g===3?"done":"")+'"><span class="dot" style="background:'+z.dot+'"></span>'
+      +t().zones[z.id]+"　"+"⭐".repeat(g)+"☆".repeat(3-g)+(g===3?" ✓":"")+"</div>";
+  }
+  $("quest").innerHTML=html;
+}
+function applyLang(){
+  $("hudTitle").textContent=t().title;
+  $("labStars").textContent=t().stars; $("labScore").textContent=t().score; $("labTime").textContent=t().time;
+  $("btnLang").textContent = lang==="zh" ? "EN" : "中文";
+  $("btnDay").textContent = night ? t().day : t().night;
+  $("btnSnow").textContent = t().snowOn + (snowing?" ✓":"");
+  $("btnRestart").textContent=t().restart; $("btnHelp").textContent=t().help;
+  btnSprint.innerHTML="⚡<br>"+t().sprint;
+  $("btnTalk").innerHTML="💬<br>"+t().talk;
+  document.title=t().title+" — Open World";
+  updateHUD(); updateZoneBanner(true);
+}
+function updateZoneBanner(force){
+  const z=zoneAt(player.x,player.y);
+  if(z!==curZone||force){ curZone=z;
+    $("zoneBanner").textContent="✦ "+t().zones[z]+" ✦"; }
+}
+function toggleNight(){ night=!night; applyLang(); }
+
+$("btnLang").onclick=()=>{ lang = lang==="zh"?"en":"zh"; applyLang();
+  if($("overlay").style.display!=="none") showOverlay(overlayMode); };
+$("btnDay").onclick=toggleNight;
+$("btnSnow").onclick=()=>{ snowing=!snowing; applyLang(); };
+$("btnRestart").onclick=()=>{ reset(); $("overlay").style.display="none"; playing=true; };
+$("btnHelp").onclick=()=>{ playing=false; showOverlay("help"); };
+
+let overlayMode="start";
+function showOverlay(mode){
+  overlayMode=mode; $("overlay").style.display="flex";
+  $("howto").innerHTML=t().howto;
+  if(mode==="win"){
+    const bonus=Math.max(0, 600-Math.floor(elapsed)*2);
+    $("ovEmoji").textContent="🎄⭐🎉";
+    $("ovTitle").innerHTML=t().winTitle;
+    $("ovSub").innerHTML=t().winSub;
+    $("winStats").style.display="block";
+    $("winStats").innerHTML=t().winTime+" <b>"+fmtTime(elapsed)+"</b> · "
+      +t().timeBonus+" <b>+"+bonus+"</b><br>"+t().winScore+" <b>"+(score+bonus)+"</b>";
+    $("howto").style.display="none";
+    $("playBtn").textContent=t().again;
+  }else{
+    $("ovEmoji").textContent="🎄";
+    $("ovTitle").innerHTML = lang==="zh" ? "星光<span>小镇</span>" : "Starlight <span>Town</span>";
+    $("ovSub").innerHTML=t().ovSub;
+    $("winStats").style.display="none";
+    $("howto").style.display="block";
+    $("playBtn").textContent = mode==="help" ? t().resume : t().play;
+  }
+}
+$("playBtn").onclick=()=>{
+  if(overlayMode==="win") reset();
+  $("overlay").style.display="none"; playing=true;
+};
+
+/* ---------------- interaction ---------------- */
+function nearNPC(){
+  for(const n of npcs) if(Math.hypot(player.x-n.x,player.y-n.y)<85) return n;
+  return null;
+}
+function tryTalk(){
+  if(!playing) return;
+  const n=nearNPC(); if(!n) return;
+  n.face = player.x>=n.x ? 1 : -1;
+  say("<b>"+n.name[lang]+"：</b>"+n.line[lang]);
+  burst(n.x,n.y-46,"#ffd94d",8);
+}
+function burst(x,y,color,n){
+  for(let i=0;i<n;i++){ const a=Math.random()*6.28, v=40+Math.random()*110;
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-50,life:.9,c:color,r:2+Math.random()*3}); }
+}
+
+/* ---------------- update ---------------- */
+function update(dt,now){
+  if(playing && !won){
+    elapsed+=dt;
+    let dx=0,dy=0;
+    if(keys["a"]||keys["arrowleft"])dx-=1;
+    if(keys["d"]||keys["arrowright"])dx+=1;
+    if(keys["w"]||keys["arrowup"])dy-=1;
+    if(keys["s"]||keys["arrowdown"])dy+=1;
+    dx+=joyVec.x; dy+=joyVec.y;
+    const len=Math.hypot(dx,dy);
+    player.moving = len>0.12;
+    if(player.moving){
+      dx/=Math.max(len,1); dy/=Math.max(len,1);
+      const sprint = keys["shift"]||touchSprint;
+      let speed = sprint?385:225;
+      /* frozen lake is slippery-fast, deep snow is slow */
+      if(Math.hypot((player.x-LAKE.x)/LAKE.rx,(player.y-LAKE.y)/LAKE.ry)<1) speed*=1.25;
+      if(zoneAt(player.x,player.y)==="snow") speed*=0.82;
+      player.x=Math.max(36,Math.min(WORLD_W-36,player.x+dx*speed*dt));
+      player.y=Math.max(46,Math.min(WORLD_H-30,player.y+dy*speed*dt));
+      if(Math.abs(dx)>0.1) player.dir = dx>0?1:-1;
+      player.walk += dt*(sprint?15:10.5);
+      if(Math.random()<dt*7) particles.push({x:player.x+rr(-8,8),y:player.y+2,
+        vx:rr(-14,14),vy:rr(-26,-8),life:.5,c:"rgba(255,255,255,.85)",r:rr(2,4)});
+    }
+    /* collect stars */
+    for(const s of stars){
+      if(!s.got && Math.hypot(player.x-s.x,player.y-(s.y-14))<52){
+        s.got=true; score+=100; burst(s.x,s.y-14,"#ffd94d",26); burst(s.x,s.y-14,"#fff3b0",14);
+        const zoneGot=stars.filter(o=>o.zone===s.zone&&o.got).length;
+        toast(zoneGot===3 ? t().zoneDone : t().got+"  "+stars.filter(o=>o.got).length+"/12");
+        updateHUD();
+        if(stars.every(o=>o.got)){ won=true; playing=false;
+          for(let i=0;i<5;i++) setTimeout(()=>burst(player.x+rr(-160,160),player.y-rr(60,220),
+            ["#ffd94d","#ff8fab","#8ef0a8","#7ac7ff"][i%4],34), i*220);
+          setTimeout(()=>showOverlay("win"),1100);
+        }
+      }
+    }
+    updateZoneBanner(false);
+    if(Math.floor(elapsed)!==Math.floor(elapsed-dt)) $("statTime").textContent=fmtTime(elapsed);
+  }
+  /* camera follows smoothly */
+  const tx=Math.max(VW/2,Math.min(WORLD_W-VW/2,player.x));
+  const ty=Math.max(VH/2,Math.min(WORLD_H-VH/2,player.y));
+  const cx = WORLD_W<=VW ? WORLD_W/2 : tx, cy = WORLD_H<=VH ? WORLD_H/2 : ty;
+  cam.x+=(cx-cam.x)*Math.min(1,dt*5); cam.y+=(cy-cam.y)*Math.min(1,dt*5);
+  /* particles */
+  particles=particles.filter(p=>{ p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=150*dt; return p.life>0; });
+  if(snowing) for(const f of snowflakes){ f.y+=f.v*dt; f.x+=Math.sin(now/900+f.ph)*14*dt;
+    if(f.y>VH+6){f.y=-6;f.x=Math.random()*VW;} if(f.x>VW+6)f.x=-6; if(f.x<-6)f.x=VW+6; }
+}
+
+/* ---------------- drawing helpers ---------------- */
+function ellipse(x,y,rx,ry,fill){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,6.283);
+  if(fill){ctx.fillStyle=fill;ctx.fill();} }
+function circle(x,y,r,fill){ ctx.beginPath(); ctx.arc(x,y,r,0,6.283);
+  if(fill){ctx.fillStyle=fill;ctx.fill();} }
+function rrect(x,y,w,h,r,fill){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+  if(fill){ctx.fillStyle=fill;ctx.fill();} }
+function starPath(x,y,R,rot){
+  ctx.beginPath();
+  for(let i=0;i<10;i++){ const rad=i%2?R*0.45:R, a=rot+i*Math.PI/5-Math.PI/2;
+    const px=x+Math.cos(a)*rad, py=y+Math.sin(a)*rad;
+    i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+  ctx.closePath();
+}
+
+function drawTree(tr,now){
+  const {x,y,s}=tr;
+  ellipse(x,y+4,20*s,6*s,"rgba(0,0,0,.18)");
+  ctx.fillStyle="#6b4423"; ctx.fillRect(x-3.5*s,y-16*s,7*s,18*s);
+  if(tr.pine){
+    const greens = tr.snow?["#2c5f46","#35704f","#3f8260"]:["#1f5c33","#27703f","#2f8549"];
+    for(let i=0;i<3;i++){
+      const w=(34-i*8)*s, top=y-(26+i*20)*s, bot=y-(6+i*18)*s;
+      ctx.beginPath(); ctx.moveTo(x-w/2,bot); ctx.lineTo(x,top); ctx.lineTo(x+w/2,bot);
+      ctx.closePath(); ctx.fillStyle=greens[i]; ctx.fill();
+      if(tr.snow){ ctx.beginPath(); ctx.moveTo(x-w*0.28,bot-(bot-top)*0.42);
+        ctx.lineTo(x,top); ctx.lineTo(x+w*0.28,bot-(bot-top)*0.42);
+        ctx.closePath(); ctx.fillStyle="rgba(255,255,255,.9)"; ctx.fill(); }
+    }
+  }else{
+    circle(x,y-34*s,21*s,"#2f7a3d"); circle(x-15*s,y-24*s,15*s,"#37924a");
+    circle(x+15*s,y-24*s,15*s,"#2a6e37"); circle(x,y-46*s,14*s,"#3fa055");
+    circle(x-8*s,y-38*s,2.6*s,"#ff8fab"); circle(x+10*s,y-30*s,2.6*s,"#ffd94d");
+    circle(x+2*s,y-50*s,2.6*s,"#ff8fab");
+  }
+}
+function drawHouse(h,now){
+  const {x,y}=h;
+  ellipse(x,y+52,86,16,"rgba(0,0,0,.20)");
+  rrect(x-70,y-30,140,84,8,h.c);
+  ctx.fillStyle="rgba(0,0,0,.08)"; ctx.fillRect(x-70,y+38,140,16);
+  /* roof + snow cap */
+  ctx.beginPath(); ctx.moveTo(x-84,y-28); ctx.lineTo(x,y-96); ctx.lineTo(x+84,y-28);
+  ctx.closePath(); ctx.fillStyle=h.roof; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x-40,y-62); ctx.lineTo(x,y-96); ctx.lineTo(x+40,y-62);
+  ctx.lineTo(x+24,y-62); ctx.lineTo(x,y-82); ctx.lineTo(x-24,y-62);
+  ctx.closePath(); ctx.fillStyle="rgba(255,255,255,.92)"; ctx.fill();
+  /* chimney + smoke */
+  ctx.fillStyle="#8a5a44"; ctx.fillRect(x+38,y-88,18,34);
+  for(let i=0;i<3;i++){ const ph=((now/1400)+i/3)%1;
+    circle(x+47+Math.sin(ph*6)*7, y-94-ph*44, 5+ph*9, "rgba(255,255,255,"+(0.5-ph*0.45)+")"); }
+  /* door + wreath */
+  rrect(x-15,y+2,30,52,12,"#7a4a26");
+  circle(x,y+16,9,"#2f7a3d"); circle(x,y+16,5,h.c); circle(x,y+9,2.4,"#e63946");
+  /* glowing windows */
+  for(const wx of [x-48,x+48]){
+    rrect(wx-14,y-12,28,30,5, night?"#ffd94d":"#bfe3f2");
+    ctx.strokeStyle="#7a4a26"; ctx.lineWidth=3; ctx.strokeRect(wx-14,y-12,28,30);
+    ctx.beginPath(); ctx.moveTo(wx,y-12); ctx.lineTo(wx,y+18);
+    ctx.moveTo(wx-14,y+3); ctx.lineTo(wx+14,y+3); ctx.stroke();
+    if(night){ const g=ctx.createRadialGradient(wx,y+3,4,wx,y+3,52);
+      g.addColorStop(0,"rgba(255,200,80,.5)"); g.addColorStop(1,"rgba(255,200,80,0)");
+      circle(wx,y+3,52,g); }
+  }
+  /* string lights along the eaves */
+  for(let i=0;i<=10;i++){ const lx=x-78+i*15.6, ly=y-26+Math.sin(i/10*Math.PI)*7;
+    circle(lx,ly,3,["#ff5c5c","#ffd94d","#5cc8ff","#7dff8a"][i%4]); }
+}
+function drawPerson(x,y,coat,hat,dir,walk,moving,now,scarf){
+  const bob = moving ? Math.abs(Math.sin(walk))*3.4 : Math.sin(now/600+x)*1.1;
+  ellipse(x,y+3,17,5.5,"rgba(0,0,0,.25)");
+  const legSwing = moving ? Math.sin(walk)*8 : 0;
+  ctx.strokeStyle="#33415c"; ctx.lineWidth=6.5; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(x-4,y-14-bob); ctx.lineTo(x-4+legSwing,y-1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+4,y-14-bob); ctx.lineTo(x+4-legSwing,y-1); ctx.stroke();
+  /* coat */
+  ctx.beginPath(); ctx.moveTo(x-13,y-12-bob); ctx.quadraticCurveTo(x-15,y-40-bob,x-8,y-44-bob);
+  ctx.lineTo(x+8,y-44-bob); ctx.quadraticCurveTo(x+15,y-40-bob,x+13,y-12-bob);
+  ctx.closePath(); ctx.fillStyle=coat; ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.85)"; ctx.fillRect(x-13,y-16-bob,26,4.5);
+  /* arms */
+  ctx.strokeStyle=coat; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(x-10,y-38-bob); ctx.lineTo(x-15-legSwing*.6,y-20-bob); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+10,y-38-bob); ctx.lineTo(x+15+legSwing*.6,y-20-bob); ctx.stroke();
+  /* scarf */
+  if(scarf){ ctx.fillStyle=scarf; rrect(x-9,y-47-bob,18,7,3.5,scarf);
+    ctx.fillRect(x+dir*4-3,y-42-bob,6,13+Math.sin(now/300)*1.6); }
+  /* head */
+  circle(x,y-56-bob,12.5,"#ffd9b3");
+  circle(x+dir*4.5,y-57-bob,1.7,"#263238");           // eye
+  circle(x+dir*8,y-52-bob,2.6,"rgba(255,120,130,.55)"); // cheek
+  ctx.beginPath(); ctx.arc(x+dir*5,y-51-bob,3.4,0.15*Math.PI,0.75*Math.PI);
+  ctx.strokeStyle="#b3613f"; ctx.lineWidth=1.6; ctx.stroke();
+  /* santa hat */
+  ctx.beginPath(); ctx.moveTo(x-12,y-63-bob);
+  ctx.quadraticCurveTo(x-2,y-84-bob,x+dir*13,y-76-bob+Math.sin(now/400)*1.5);
+  ctx.quadraticCurveTo(x+4,y-66-bob,x+12,y-63-bob); ctx.closePath();
+  ctx.fillStyle=hat; ctx.fill();
+  rrect(x-13,y-66-bob,26,7,3.5,"#ffffff");
+  circle(x+dir*13,y-75-bob+Math.sin(now/400)*1.5,4.6,"#ffffff");
+}
+function drawBigTree(x,y,now){
+  ellipse(x,y+8,86,18,"rgba(0,0,0,.22)");
+  ctx.fillStyle="#6b4423"; ctx.fillRect(x-11,y-34,22,42);
+  const layers=[[118,0],[94,58],[68,112],[42,160]];
+  for(const [w,up] of layers){
+    ctx.beginPath(); ctx.moveTo(x-w/2,y-up); ctx.lineTo(x,y-up-96); ctx.lineTo(x+w/2,y-up);
+    ctx.closePath(); ctx.fillStyle="#1e6b38"; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-w*0.3,y-up-58); ctx.lineTo(x,y-up-96); ctx.lineTo(x+w*0.3,y-up-58);
+    ctx.closePath(); ctx.fillStyle="rgba(255,255,255,.85)"; ctx.fill();
+  }
+  /* ornaments + twinkling lights */
+  const cols=["#ff5c5c","#ffd94d","#5cc8ff","#ff8fab","#7dff8a"];
+  for(let i=0;i<34;i++){ const a=i*2.399, up=14+(i*37)%196, rad=(118-up*0.36)*0.42;
+    const ox=x+Math.cos(a)*rad, oy=y-up;
+    const tw=0.55+0.45*Math.sin(now/260+i*1.7);
+    ctx.globalAlpha=night?1:tw; circle(ox,oy,night?4.4:3.6,cols[i%5]); ctx.globalAlpha=1; }
+  /* top star: appears once all 12 are found, dim before */
+  const R=won?24+Math.sin(now/300)*3:15;
+  if(won){ const g=ctx.createRadialGradient(x,y-262,4,x,y-262,86);
+    g.addColorStop(0,"rgba(255,220,90,.75)"); g.addColorStop(1,"rgba(255,220,90,0)");
+    circle(x,y-262,86,g); }
+  starPath(x,y-262,R,now/2400);
+  ctx.fillStyle=won?"#ffd94d":"rgba(200,205,215,.75)"; ctx.fill();
+  ctx.strokeStyle="#c98a12"; ctx.lineWidth=2; ctx.stroke();
+  /* gifts */
+  const gifts=[[-64,"#e63946"],[-34,"#2f6b8c"],[38,"#7a4a8c"],[68,"#2f7a4d"]];
+  for(const [gx,c] of gifts){ rrect(x+gx-15,y-16,30,20,3,c);
+    ctx.fillStyle="#ffd94d"; ctx.fillRect(x+gx-2.5,y-16,5,20); ctx.fillRect(x+gx-15,y-8,30,4); }
+}
+function drawSnowman(x,y,now){
+  ellipse(x,y+4,30,8,"rgba(90,120,160,.3)");
+  circle(x,y-20,24,"#ffffff"); circle(x,y-54,16,"#ffffff");
+  circle(x-5,y-58,2,"#263238"); circle(x+5,y-58,2,"#263238");
+  ctx.beginPath(); ctx.moveTo(x,y-53); ctx.lineTo(x+15,y-50); ctx.lineTo(x,y-48);
+  ctx.closePath(); ctx.fillStyle="#f08c2e"; ctx.fill();
+  circle(x,y-26,2.6,"#263238"); circle(x,y-16,2.6,"#263238");
+  ctx.strokeStyle="#7a4a26"; ctx.lineWidth=3.4; ctx.lineCap="round";
+  const wave=Math.sin(now/500)*5;
+  ctx.beginPath(); ctx.moveTo(x-20,y-30); ctx.lineTo(x-40,y-46); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+20,y-30); ctx.lineTo(x+40,y-48+wave); ctx.stroke();
+  ctx.fillStyle="#e63946"; rrect(x-13,y-42,26,8,4,"#e63946");
+  ctx.fillStyle="#263238"; ctx.fillRect(x-13,y-76,26,5); ctx.fillRect(x-9,y-92,18,17);
+}
+function label(x,y,text,size,color){
+  ctx.font="800 "+(size||17)+"px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.textAlign="center";
+  ctx.lineWidth=4.5; ctx.strokeStyle="rgba(8,20,38,.55)";
+  ctx.strokeText(text,x,y); ctx.fillStyle=color||"#ffffff"; ctx.fillText(text,x,y);
+}
+
+/* ---------------- render ---------------- */
+function draw(now){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const ox=VW/2-cam.x, oy=VH/2-cam.y;
+  /* beyond-world backdrop */
+  ctx.fillStyle = night ? "#0a1a30" : "#7fb6d9"; ctx.fillRect(0,0,VW,VH);
+  ctx.save(); ctx.translate(ox,oy);
+
+  /* zone grounds */
+  for(const z of ZONES){ ctx.fillStyle=z.color; ctx.fillRect(z.x,z.y,z.w,z.h); }
+  ctx.fillStyle="#79b364"; ctx.fillRect(1150,0,100,WORLD_H); ctx.fillRect(0,860,WORLD_W,80);
+  /* soft meadow patches */
+  for(let i=0;i<flowers.length;i+=7){ const f=flowers[i];
+    if(zoneAt(f.x,f.y)!=="snow") ellipse(f.x,f.y,44,15,"rgba(255,255,255,.06)"); }
+  /* snow drifts */
+  for(let i=0;i<rocks.length;i+=2){ const r=rocks[i];
+    if(zoneAt(r.x,r.y)==="snow") ellipse(r.x,r.y,52,16,"rgba(255,255,255,.75)"); }
+
+  /* paths */
+  ctx.strokeStyle="#e6cf9e"; ctx.lineCap="round";
+  ctx.lineWidth=64; ctx.beginPath(); ctx.moveTo(1200,40); ctx.lineTo(1200,1760); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(40,900); ctx.lineTo(2360,900); ctx.stroke();
+  ctx.lineWidth=44;
+  const pathTo=(x1,y1,x2,y2,cx,cy)=>{ctx.beginPath();ctx.moveTo(x1,y1);
+    ctx.quadraticCurveTo(cx,cy,x2,y2);ctx.stroke();};
+  pathTo(1200,900,575,430,760,760);          // to forest
+  pathTo(1200,900,1850,760,1560,860);        // to snow hill foot
+  pathTo(1200,900,900,1240,1020,1080);       // to lake dock
+  pathTo(1200,900,1850,1330,1560,1120);      // to village tree
+  /* plaza */
+  circle(1200,900,104,"#eed9ab"); circle(1200,900,104,"rgba(0,0,0,0)");
+  ctx.beginPath(); ctx.arc(1200,900,104,0,6.283);
+  ctx.strokeStyle="#d9bd7f"; ctx.lineWidth=7; ctx.stroke();
+  circle(1200,900,30,"#cfe8f5"); circle(1200,900,22,"#a8d4ec");   // frozen fountain
+  starPath(1200,900,13,now/3000); ctx.fillStyle="#ffd94d"; ctx.fill();
+
+  /* lake (frozen, with cracks + ripples of light) */
+  const lg=ctx.createRadialGradient(LAKE.x-90,LAKE.y-70,60,LAKE.x,LAKE.y,LAKE.rx);
+  lg.addColorStop(0,"#cfeefb"); lg.addColorStop(.65,"#8fcbe8"); lg.addColorStop(1,"#5aa7c9");
+  ellipse(LAKE.x,LAKE.y,LAKE.rx,LAKE.ry,lg);
+  ctx.beginPath(); ctx.ellipse(LAKE.x,LAKE.y,LAKE.rx,LAKE.ry,0,0,6.283);
+  ctx.strokeStyle="#eaf7ff"; ctx.lineWidth=10; ctx.stroke();
+  ctx.strokeStyle="rgba(255,255,255,.55)"; ctx.lineWidth=2.4;
+  for(let i=0;i<7;i++){ const a=i*0.9+0.4;
+    ctx.beginPath(); ctx.moveTo(LAKE.x+Math.cos(a)*40,LAKE.y+Math.sin(a)*26);
+    ctx.lineTo(LAKE.x+Math.cos(a)*LAKE.rx*0.72,LAKE.y+Math.sin(a)*LAKE.ry*0.72); ctx.stroke(); }
+  for(let i=0;i<4;i++){ const ph=((now/2600)+i/4)%1;
+    ctx.beginPath(); ctx.ellipse(LAKE.x-140+i*95,LAKE.y-60+((i*53)%130),
+      16+ph*42,(16+ph*42)*0.42,0,0,6.283);
+    ctx.strokeStyle="rgba(255,255,255,"+(0.5-ph*0.5)+")"; ctx.lineWidth=2.4; ctx.stroke(); }
+  /* dock + little boat */
+  ctx.fillStyle="#9a6a3d"; ctx.fillRect(852,1216,120,26);
+  ctx.fillStyle="#7c532c"; for(let i=0;i<6;i++) ctx.fillRect(858+i*20,1216,4,26);
+  ctx.save(); ctx.translate(300,1560); ctx.rotate(Math.sin(now/900)*0.03);
+  ctx.beginPath(); ctx.moveTo(-46,0); ctx.lineTo(46,0); ctx.lineTo(30,20); ctx.lineTo(-30,20);
+  ctx.closePath(); ctx.fillStyle="#b8402f"; ctx.fill();
+  ctx.fillStyle="#7a4a26"; ctx.fillRect(-2.5,-52,5,52);
+  ctx.beginPath(); ctx.moveTo(3,-50); ctx.lineTo(3,-6); ctx.lineTo(34,-6); ctx.closePath();
+  ctx.fillStyle="#ffffff"; ctx.fill(); ctx.restore();
+
+  /* snow hill */
+  for(let i=4;i>=0;i--){ const r=HILL.r*(0.45+i*0.15);
+    ellipse(HILL.x,HILL.y+60-i*22,r,r*0.62, i%2?"#f4f9ff":"#e4effa"); }
+  ctx.beginPath(); ctx.ellipse(HILL.x,HILL.y+60,HILL.r,HILL.r*0.62,0,0,6.283);
+  ctx.strokeStyle="rgba(140,175,215,.5)"; ctx.lineWidth=4; ctx.stroke();
+  /* sled track */
+  ctx.strokeStyle="rgba(150,190,225,.75)"; ctx.lineWidth=13; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(HILL.x-30,HILL.y-58);
+  ctx.quadraticCurveTo(HILL.x-190,HILL.y+60,HILL.x-300,HILL.y+230); ctx.stroke();
+
+  /* flowers + rocks (not on snow / lake) */
+  for(const f of flowers){ if(zoneAt(f.x,f.y)==="snow") continue;
+    if(Math.hypot((f.x-LAKE.x)/LAKE.rx,(f.y-LAKE.y)/LAKE.ry)<1) continue;
+    circle(f.x,f.y,f.r,f.c); circle(f.x,f.y,f.r*0.42,"#fff7d6"); }
+  for(const r of rocks){ ellipse(r.x,r.y,r.s,r.s*0.66,"#9aa7b4");
+    ellipse(r.x-r.s*0.25,r.y-r.s*0.3,r.s*0.55,r.s*0.36,"#bcc8d4");
+    if(zoneAt(r.x,r.y)==="snow") ellipse(r.x,r.y-r.s*0.42,r.s*0.7,r.s*0.3,"#ffffff"); }
+
+  /* zone name signs */
+  ctx.globalAlpha=0.16; label(575,120,t().zones.forest,64,"#ffffff");
+  label(1850,110,t().zones.snow,64,"#5b84ad"); label(480,1010,t().zones.lake,64,"#ffffff");
+  label(1850,1010,t().zones.village,64,"#ffffff"); ctx.globalAlpha=1;
+
+  /* y-sorted world objects */
+  const objs=[];
+  for(const tr of trees) objs.push({y:tr.y,f:()=>drawTree(tr,now)});
+  for(const h of houses) objs.push({y:h.y+54,f:()=>drawHouse(h,now)});
+  objs.push({y:1400,f:()=>drawBigTree(1850,1400,now)});
+  objs.push({y:640,f:()=>drawSnowman(2130,640,now)});
+  for(const l of lamps) objs.push({y:l.y,f:()=>{
+    ctx.fillStyle="#33415c"; ctx.fillRect(l.x-2.5,l.y-52,5,54);
+    if(night){ const g=ctx.createRadialGradient(l.x,l.y-60,3,l.x,l.y-60,74);
+      g.addColorStop(0,"rgba(255,205,90,.65)"); g.addColorStop(1,"rgba(255,205,90,0)");
+      circle(l.x,l.y-60,74,g); }
+    circle(l.x,l.y-60,8.5,night?"#ffd94d":"#eef6fb");
+    ctx.strokeStyle="#33415c"; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.arc(l.x,l.y-60,8.5,0,6.283); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(l.x-11,l.y-66); ctx.lineTo(l.x,l.y-78); ctx.lineTo(l.x+11,l.y-66);
+    ctx.closePath(); ctx.fillStyle="#b8402f"; ctx.fill();
+  }});
+  for(const n of npcs) objs.push({y:n.y,f:()=>{
+    drawPerson(n.x,n.y,n.coat,n.hat,n.face,0,false,now,"#ffd94d");
+    label(n.x,n.y-96,n.name[lang],15,"#ffe9a8");
+    if(playing && nearNPC()===n){
+      const bobY=Math.sin(now/280)*3;
+      rrect(n.x-52,n.y-138+bobY,104,26,13,"rgba(10,25,47,.78)");
+      label(n.x,n.y-120+bobY,"💬 "+t().talkHint,13.5,"#ffffff");
+    }
+  }});
+  objs.push({y:player.y,f:()=>drawPerson(player.x,player.y,"#e63946","#e63946",
+    player.dir,player.walk,player.moving,now,"#2f9e6e")});
+  objs.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
+
+  /* stars to collect (drawn above scenery, bobbing + glowing) */
+  for(const s of stars){ if(s.got) continue;
+    const bobY=Math.sin(now/420+s.ph)*7, y=s.y-16+bobY;
+    const pulse=1+Math.sin(now/300+s.ph)*0.13;
+    const g=ctx.createRadialGradient(s.x,y,2,s.x,y,54*pulse);
+    g.addColorStop(0,"rgba(255,224,102,.85)"); g.addColorStop(1,"rgba(255,224,102,0)");
+    circle(s.x,y,54*pulse,g);
+    ellipse(s.x,s.y+16,17,5,"rgba(0,0,0,.22)");
+    starPath(s.x,y,21*pulse,Math.sin(now/700+s.ph)*0.35);
+    ctx.fillStyle="#ffd94d"; ctx.fill();
+    ctx.strokeStyle="#c98a12"; ctx.lineWidth=2.6; ctx.stroke();
+    circle(s.x-4,y-5,3.4,"rgba(255,255,255,.9)");
+    if(Math.random()<0.06) particles.push({x:s.x+rr(-22,22),y:y+rr(-18,14),
+      vx:rr(-8,8),vy:rr(-30,-14),life:.7,c:"#ffe98a",r:2});
+  }
+
+  /* particles */
+  for(const p of particles){ ctx.globalAlpha=Math.max(0,Math.min(1,p.life));
+    circle(p.x,p.y,p.r,p.c); }
+  ctx.globalAlpha=1;
+
+  /* world border fence glow */
+  ctx.strokeStyle="rgba(255,255,255,.5)"; ctx.lineWidth=5;
+  ctx.setLineDash([16,12]); ctx.strokeRect(14,14,WORLD_W-28,WORLD_H-28); ctx.setLineDash([]);
+  ctx.restore();
+
+  /* night overlay + vignette */
+  if(night){
+    ctx.fillStyle="rgba(8,18,48,.42)"; ctx.fillRect(0,0,VW,VH);
+    const vg=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*0.34,VW/2,VH/2,Math.max(VW,VH)*0.78);
+    vg.addColorStop(0,"rgba(0,0,20,0)"); vg.addColorStop(1,"rgba(0,0,24,.5)");
+    ctx.fillStyle=vg; ctx.fillRect(0,0,VW,VH);
+    /* warm glow around player */
+    const pg=ctx.createRadialGradient(VW/2,VH/2,10,VW/2,VH/2,190);
+    pg.addColorStop(0,"rgba(255,196,86,.20)"); pg.addColorStop(1,"rgba(255,196,86,0)");
+    ctx.fillStyle=pg; ctx.fillRect(0,0,VW,VH);
+  }
+  /* falling snow */
+  if(snowing){ ctx.fillStyle="rgba(255,255,255,.92)";
+    for(const f of snowflakes){ ctx.beginPath();
+      ctx.arc(f.x+Math.sin(now/700+f.ph)*9,f.y,f.r,0,6.283); ctx.fill(); } }
+
+  drawMinimap(now);
+}
+function drawMinimap(now){
+  const W=mm.width,H=mm.height,sx=W/WORLD_W,sy=H/WORLD_H;
+  mmx.clearRect(0,0,W,H);
+  for(const z of ZONES){ mmx.fillStyle=z.color;
+    mmx.fillRect(z.x*sx,z.y*sy,z.w*sx,z.h*sy); }
+  mmx.fillStyle="#79b364"; mmx.fillRect(1150*sx,0,100*sx,H); mmx.fillRect(0,860*sy,W,80*sy);
+  mmx.beginPath(); mmx.ellipse(LAKE.x*sx,LAKE.y*sy,LAKE.rx*sx,LAKE.ry*sy,0,0,6.283);
+  mmx.fillStyle="#7ec3e6"; mmx.fill();
+  mmx.beginPath(); mmx.ellipse(HILL.x*sx,(HILL.y+40)*sy,HILL.r*sx,HILL.r*0.62*sy,0,0,6.283);
+  mmx.fillStyle="#ffffff"; mmx.fill();
+  mmx.fillStyle="#b8402f";
+  for(const h of houses) mmx.fillRect(h.x*sx-3,h.y*sy-3,6,6);
+  /* stars blink */
+  for(const s of stars){ if(s.got) continue;
+    const r=3.4+Math.sin(now/260+s.ph)*1.1;
+    mmx.beginPath(); mmx.arc(s.x*sx,s.y*sy,r,0,6.283);
+    mmx.fillStyle="#ffd94d"; mmx.fill();
+    mmx.strokeStyle="#c98a12"; mmx.lineWidth=1.2; mmx.stroke(); }
+  mmx.fillStyle="#ffffff";
+  for(const n of npcs){ mmx.beginPath(); mmx.arc(n.x*sx,n.y*sy,2.6,0,6.283); mmx.fill(); }
+  /* viewport + player */
+  mmx.strokeStyle="rgba(255,255,255,.65)"; mmx.lineWidth=1.4;
+  mmx.strokeRect((cam.x-VW/2)*sx,(cam.y-VH/2)*sy,VW*sx,VH*sy);
+  mmx.beginPath(); mmx.arc(player.x*sx,player.y*sy,5,0,6.283);
+  mmx.fillStyle="#e63946"; mmx.fill();
+  mmx.strokeStyle="#ffffff"; mmx.lineWidth=2; mmx.stroke();
+  mmx.font="800 10px sans-serif"; mmx.textAlign="left"; mmx.fillStyle="rgba(255,255,255,.9)";
+  mmx.fillText("N ↑",5,13);
+}
+
+/* ---------------- main loop ---------------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  update(dt,now); draw(now);
+  requestAnimationFrame(frame);
+}
+applyLang(); showOverlay("start");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
